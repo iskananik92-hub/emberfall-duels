@@ -1,44 +1,352 @@
 <!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Emberfall Duels — a lane card battler</title>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Emberfall Duels — a card duel against the Ash Warden</title>
 <style>
-  html, body {
-    margin: 0;
-    padding: 0;
-    background: #100c1a;
-    height: 100%;
-    overflow: hidden;
-  }
-  body {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-  }
-  canvas {
-    display: block;
-    width: min(100vw, calc(100vh * 16 / 9));
-    height: min(100vh, calc(100vw * 9 / 16));
-    background: #14111f;
-    box-shadow: 0 0 60px rgba(255, 122, 47, 0.25);
-  }
-</style>
-</head>
-<body>
-<canvas id="game" width="1280" height="720"></canvas>
-<script src="src/config.js"></script>
-<script src="src/cards-data.js"></script>
-<script src="src/deck-and-draw.js"></script>
-<script src="src/combat-rules.js"></script>
-<script src="src/warden-ai.js"></script>
-<script src="src/effects.js"></script>
-<script src="src/audio.js"></script>
-<script src="src/card-art.js"></script>
-<script src="src/render-table.js"></script>
-<script src="src/render-screens.js"></script>
-<script src="src/input.js"></script>
-<script src="src/main.js"></script>
-</body>
-</html>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{--gold:#f5c542;--ember:#ff7a2f;--ink:#f3e9d2;--dim:#b9a888}
+body{background:#0b0705;color:var(--ink);font-family:Georgia,'Times New Roman',serif;overflow:hidden;height:100vh}
+#app{height:100vh;display:grid;grid-template-columns:1fr 252px;background:
+ radial-gradient(900px 500px at 50% -10%,rgba(255,110,40,.28),transparent 60%),
+ radial-gradient(700px 420px at 50% 112%,rgba(255,80,20,.20),transparent 60%),
+ radial-gradient(closest-side at 50% 50%,#2b1a10 0%,#1a0f08 55%,#0d0704 100%)}
+#table{position:relative;display:flex;flex-direction:column;padding:8px 14px;min-width:0}
+#table:before{content:"";position:absolute;inset:70px 30px;border:2px solid rgba(245,197,66,.16);border-radius:50%;pointer-events:none}
+.row{display:flex;align-items:center;gap:12px;z-index:2}
+.hero{display:flex;align-items:center;gap:10px;background:linear-gradient(160deg,rgba(60,32,16,.92),rgba(24,13,7,.94));border:2px solid #8a5a24;border-radius:14px;padding:5px 14px 5px 6px;box-shadow:0 4px 18px rgba(0,0,0,.6),inset 0 0 18px rgba(255,120,40,.12)}
+.hero.targetable{outline:3px solid #ff5340;cursor:pointer;animation:pulse .8s infinite alternate}
+@keyframes pulse{from{box-shadow:0 0 6px #ff5340}to{box-shadow:0 0 24px #ff5340}}
+.portrait{width:56px;height:56px;border-radius:50%;border:3px solid var(--gold);display:grid;place-items:center;font-size:30px;background:radial-gradient(circle at 35% 30%,#7a3b16,#2a1408 75%);box-shadow:0 0 14px rgba(255,140,40,.45)}
+.hero h2{font-size:17px;letter-spacing:.04em;color:#ffe9b8}
+.hero .sub{font-size:11px;color:var(--dim);font-style:italic}
+.life{font-size:26px;font-weight:bold;color:#ff6b57;text-shadow:0 2px 6px #000}
+.life small{font-size:11px;color:var(--dim)}
+.mana{font-size:15px;color:#7fd4ff;letter-spacing:2px}
+.mana .off{color:#33505e}
+.piles{margin-left:auto;display:flex;gap:10px;align-items:center;font-size:12px;color:var(--dim);text-align:center}
+.pile{width:44px;height:60px;border-radius:7px;border:2px solid #8a5a24;background:repeating-linear-gradient(45deg,#3a1e0c 0 6px,#2a1408 6px 12px);display:grid;place-items:center;font-size:19px;color:var(--gold);box-shadow:2px 3px 0 #170c04}
+.pile.discard{background:linear-gradient(160deg,#241610,#120a06);color:#8d7a5c}
+.hand{display:flex;justify-content:center;min-height:64px;z-index:3}
+.back{width:46px;height:64px;margin:0 -7px;border-radius:7px;border:2px solid #a8742c;background:radial-gradient(circle at 50% 42%,#8a3b12 0 26%,transparent 27%),repeating-linear-gradient(45deg,#33190a 0 5px,#221005 5px 10px);display:grid;place-items:center;color:var(--gold);font-size:20px;box-shadow:0 4px 10px rgba(0,0,0,.65);transform:rotate(var(--r,0deg))}
+.board{flex:1;display:flex;align-items:center;justify-content:center;gap:14px;min-height:118px;z-index:2}
+.board:empty:after{content:attr(data-empty);color:rgba(220,190,140,.35);font-style:italic;font-size:14px}
+#divider{display:flex;align-items:center;gap:14px;z-index:2}
+#divider .line{flex:1;height:2px;background:linear-gradient(90deg,transparent,rgba(245,197,66,.5),transparent)}
+#banner{font-size:16px;letter-spacing:.14em;color:#ffd98a;text-shadow:0 0 12px rgba(255,140,40,.7);text-transform:uppercase;white-space:nowrap}
+.card{position:relative;width:118px;height:164px;border-radius:12px;padding:22px 8px 8px;text-align:center;flex:none;
+ background:linear-gradient(170deg,var(--c1),var(--c2) 70%);border:3px solid var(--frame,#8a5a24);
+ box-shadow:0 8px 20px rgba(0,0,0,.7),inset 0 0 0 2px rgba(0,0,0,.45),inset 0 0 22px rgba(0,0,0,.35);transition:transform .15s,box-shadow .15s}
+.card .cost{position:absolute;top:-9px;left:-9px;width:34px;height:34px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#bdeaff,#1c7fc4 70%);border:2px solid #dff4ff;color:#fff;font-size:19px;font-weight:bold;display:grid;place-items:center;text-shadow:0 1px 3px #003;z-index:2}
+.card .art{height:56px;border-radius:8px;display:grid;place-items:center;font-size:40px;background:radial-gradient(circle at 50% 35%,rgba(255,255,255,.28),rgba(0,0,0,.35) 75%);border:1px solid rgba(255,230,170,.4);text-shadow:0 3px 8px #000}
+.card h3{font-size:13.5px;line-height:1.12;color:#fff3d6;margin:5px 0 2px;min-height:30px;text-shadow:0 1px 3px #000}
+.card .suit{font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--gold)}
+.card .text{font-size:11px;line-height:1.25;color:#f7ecd2;min-height:28px;margin:2px 2px 16px}
+.card .stats{position:absolute;bottom:-9px;left:-7px;right:-7px;display:flex;justify-content:space-between}
+.card .atk,.card .hp{width:40px;height:34px;white-space:nowrap;font-size:16px;display:grid;place-items:center;font-weight:bold;color:#fff;text-shadow:0 1px 3px #000;border:2px solid rgba(255,255,255,.75)}
+.card .atk{background:radial-gradient(circle at 35% 30%,#ffd76e,#c47b12 75%);border-radius:50% 50% 50% 6px}
+.card .hp{background:radial-gradient(circle at 35% 30%,#ff9a8a,#b81f12 75%);border-radius:50% 50% 6px 50%}
+.card .hp.hurt{color:#ffe08a}
+.minion{width:104px;height:148px;padding-top:8px}
+.minion .art{height:48px;font-size:34px}.minion h3{min-height:28px;font-size:12.5px}
+.minion.ready{box-shadow:0 0 0 2px #ffe08a,0 0 22px rgba(255,190,60,.85);cursor:pointer}
+.minion.selected{transform:translateY(-10px) scale(1.06);box-shadow:0 0 0 3px #ff5340,0 0 28px #ff5340}
+.minion.targetable{outline:3px solid #ff5340;cursor:pointer;animation:pulse .8s infinite alternate}
+.minion.sick{filter:saturate(.55) brightness(.8)}
+.badge{position:absolute;top:-8px;right:-6px;background:#20242c;border:2px solid var(--gold);color:#ffe9b8;border-radius:10px;font-size:10px;padding:1px 6px;z-index:2}
+#myhand{display:flex;justify-content:center;align-items:flex-end;min-height:182px;z-index:4;padding:6px 0 14px}
+#myhand .card{margin:0 -13px;transform:rotate(var(--r,0deg)) translateY(var(--y,0px));transform-origin:50% 120%}
+#myhand .card.playable{cursor:pointer;box-shadow:0 0 0 2px rgba(127,212,255,.8),0 10px 22px rgba(0,0,0,.75)}
+#myhand .card.playable:hover{transform:rotate(0deg) translateY(-34px) scale(1.14);z-index:9}
+#myhand .card.unplayable{filter:saturate(.45) brightness(.72)}
+#controls{display:flex;align-items:center;gap:12px;z-index:3}
+button{font-family:inherit;cursor:pointer;border-radius:12px;border:2px solid var(--gold);background:linear-gradient(180deg,#8a4d12,#5a2d08);color:#ffe9b8;font-size:16px;padding:10px 22px;letter-spacing:.06em;box-shadow:0 4px 14px rgba(0,0,0,.6)}
+button:hover:not(:disabled){filter:brightness(1.25)}button:disabled{opacity:.45;cursor:default}
+#hint{font-size:13px;color:var(--dim);font-style:italic}
+#side{background:linear-gradient(180deg,rgba(32,18,9,.96),rgba(16,9,5,.97));border-left:2px solid #6b451c;padding:14px 13px;display:flex;flex-direction:column;gap:10px;min-height:0}
+#side h1{font-size:21px;color:#ffd98a;letter-spacing:.03em;line-height:1.15}
+#side .tag{font-size:12px;color:var(--dim);font-style:italic}
+#score{background:rgba(0,0,0,.35);border:1px solid #6b451c;border-radius:10px;padding:8px 11px;font-size:13.5px;line-height:1.55}
+#score b{color:#ffd98a}
+#log{flex:1;overflow-y:auto;font-size:12.5px;line-height:1.5;color:#e5d5ae;border-top:1px solid #4a2f13;padding-top:8px;min-height:0}
+#log div{margin-bottom:3px}#log .foe{color:#ff9a7a}#log .good{color:#9fe8a8}
+.keys{font-size:11.5px;color:var(--dim);line-height:1.6}
+kbd{background:#2c1c0e;border:1px solid #8a5a24;border-bottom-width:3px;border-radius:4px;padding:0 5px;color:#ffe9b8;font-family:inherit}
+.overlay{position:fixed;inset:0;display:grid;place-items:center;background:radial-gradient(800px 520px at 50% 38%,rgba(120,45,10,.55),rgba(5,2,1,.96) 75%);z-index:20;text-align:center}
+.overlay .panel{max-width:640px;padding:34px 44px}
+.overlay h1{font-size:64px;letter-spacing:.05em;color:#ffd98a;text-shadow:0 0 34px rgba(255,120,30,.85),0 4px 0 #5a2d08}
+.overlay h2{font-size:21px;color:#ffb37a;font-style:italic;font-weight:normal;margin:8px 0 16px}
+.overlay p{font-size:15.5px;line-height:1.65;color:#f0e0bc;margin-bottom:14px}
+.overlay .big{font-size:19px;padding:14px 40px}
+.suits{font-size:15px;letter-spacing:.1em;color:var(--gold);margin-bottom:18px}
+.hidden{display:none!important}
+.dmg{position:fixed;z-index:30;font-size:34px;font-weight:bold;color:#ff5340;text-shadow:0 2px 0 #400,0 0 16px rgba(255,60,30,.9);pointer-events:none;animation:floatUp 1s ease-out forwards}
+.dmg.heal{color:#7dff8a;text-shadow:0 2px 0 #040,0 0 16px rgba(60,255,90,.8)}
+@keyframes floatUp{to{transform:translateY(-56px);opacity:0}}
+.shake{animation:shake .35s}@keyframes shake{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+@media(max-width:900px){#app{grid-template-columns:1fr}#side{display:none}.card{width:96px;height:140px}}
+</style></head><body>
+<div id="app">
+ <main id="table">
+  <div class="row"><div class="hero" id="foeHero"></div>
+   <div class="hand" id="foeHand" style="flex:1"></div>
+   <div class="piles"><div><div class="pile" id="foeDeck">🂠</div>Deck <span id="foeDeckN"></span></div>
+   <div><div class="pile discard">♰</div>Discard <span id="foeDiscN"></span></div></div></div>
+  <section class="board" id="foeBoard" data-empty="— the Ash Warden's host gathers here —"></section>
+  <div id="divider"><div class="line"></div><div id="banner">Emberfall Duels</div><div class="line"></div></div>
+  <section class="board" id="myBoard" data-empty="— play minions from your hand; they fight for you —"></section>
+  <div id="myhand"></div>
+  <div id="controls"><div class="hero" id="myHero"></div>
+   <button id="endTurn">End Turn ⏎</button><button id="restart">↻ Restart</button>
+   <span id="hint"></span>
+   <div class="piles"><div><div class="pile" id="myDeck">🂠</div>Deck <span id="myDeckN"></span></div>
+   <div><div class="pile discard">♰</div>Discard <span id="myDiscN"></span></div></div></div>
+ </main>
+ <aside id="side"><h1>🔥 Emberfall Duels</h1><div class="tag">You, the Ember Knight, vs the Ash Warden. Reduce the Warden to 0 life before the ash takes you.</div>
+  <div id="score"></div><div id="log" aria-live="polite"></div>
+  <div class="keys"><kbd>1</kbd>–<kbd>9</kbd> play card · click a glowing minion, then a target · <kbd>Space</kbd> end turn · <kbd>R</kbd> restart · <kbd>Esc</kbd> cancel</div>
+ </aside>
+</div>
+<div class="overlay" id="title"><div class="panel">
+ <div style="font-size:54px">🔥⚔️🌋</div><h1>EMBERFALL<br>DUELS</h1>
+ <h2>a card duel against the Ash Warden</h2>
+ <div class="suits">🔥 EMBER &nbsp;·&nbsp; 🌊 TIDE &nbsp;·&nbsp; 🌿 THORN &nbsp;·&nbsp; ⚡ STORM</div>
+ <p>Summon minions, hurl spells and command the attack. Your mana grows by one crystal each turn — spend it wisely, trade favourably, and watch for <b>Taunt</b> guardians who must be felled first. When a deck runs dry, fatigue bites harder every draw.</p>
+ <p>Both heroes start at <b>30 life</b>. First to fall loses. The Warden plays to win.</p>
+ <button class="big" id="startBtn">⚔️ Begin the Duel</button>
+ <p style="margin-top:14px;font-size:12.5px;color:#b9a888">Mouse + keyboard · Space ends turn · number keys play cards · R restarts</p>
+</div></div>
+<div class="overlay hidden" id="endScreen"><div class="panel">
+ <div id="endArt" style="font-size:64px">🏆</div><h1 id="endTitle">VICTORY</h1><h2 id="endSub"></h2>
+ <p id="endStats"></p><button class="big" id="againBtn">↻ Duel Again</button>
+</div></div>
+<script>
+'use strict';
+// Emberfall Duels — an original dueling card game. No assets, no network: every
+// portrait, frame and sound below is drawn or synthesised in this one file.
+const SUITS={Ember:{icon:'🔥',c1:'#7a2410',c2:'#2c0d05'},Tide:{icon:'🌊',c1:'#0e4a6e',c2:'#06222f'},
+ Thorn:{icon:'🌿',c1:'#2c5e1e',c2:'#0e2408'},Storm:{icon:'⚡',c1:'#5b3a8a',c2:'#1d1033'}};
+const RARITY={common:'#9a7b4f',rare:'#4fa3e3',epic:'#b06fe8',legendary:'#f5c542'};
+// type: minion | dmg (targeted) | heal | draw | buff (targeted) | aoe | face (hero damage + draw)
+const POOL=[
+ {id:'imp',name:'Cinder Imp',suit:'Ember',cost:1,atk:2,hp:1,art:'👺',rarity:'common',text:'Quick and spiteful.'},
+ {id:'squire',name:'Ember Squire',suit:'Ember',cost:2,atk:2,hp:3,art:'🛡️',rarity:'common',text:'Steady shield-bearer.'},
+ {id:'sprite',name:'Tide Sprite',suit:'Tide',cost:1,atk:1,hp:2,art:'🧚',rarity:'common',text:'Draw a card.',fx:'draw1'},
+ {id:'wolf',name:'Thorn Wolf',suit:'Thorn',cost:2,atk:3,hp:2,art:'🐺',rarity:'common',text:'It hunts in the briar.'},
+ {id:'acolyte',name:'Storm Acolyte',suit:'Storm',cost:2,atk:2,hp:2,art:'🔮',rarity:'rare',text:'Draw a card.',fx:'draw1'},
+ {id:'golem',name:'Ash Golem',suit:'Ember',cost:4,atk:3,hp:6,art:'🗿',rarity:'rare',text:'Taunt. Slow, immovable.',taunt:true},
+ {id:'knight',name:'Cinder Knight',suit:'Ember',cost:4,atk:4,hp:4,art:'♞',rarity:'rare',text:'A lance of living coals.'},
+ {id:'serpent',name:'Deep Serpent',suit:'Tide',cost:5,atk:5,hp:5,art:'🐍',rarity:'rare',text:'It remembers the flood.'},
+ {id:'treant',name:'Old Treant',suit:'Thorn',cost:6,atk:5,hp:8,art:'🌳',rarity:'epic',text:'Taunt. Older than the ash.',taunt:true},
+ {id:'roc',name:'Storm Roc',suit:'Storm',cost:6,atk:7,hp:5,art:'🦅',rarity:'epic',text:'Thunder rides its wings.'},
+ {id:'phoenix',name:'Ember Phoenix',suit:'Ember',cost:8,atk:8,hp:7,art:'🦩',rarity:'legendary',text:'Deal 3 damage to the enemy hero.',fx:'face3'},
+ {id:'warden',name:'Gate Warden',suit:'Thorn',cost:3,atk:2,hp:5,art:'🦉',rarity:'common',text:'Taunt. None shall pass.',taunt:true},
+ {id:'bolt',name:'Ember Bolt',suit:'Ember',cost:2,type:'dmg',n:3,art:'☄️',rarity:'common',text:'Deal 3 damage to any target.'},
+ {id:'lance',name:'Storm Lance',suit:'Storm',cost:4,type:'dmg',n:5,art:'🗡️',rarity:'rare',text:'Deal 5 damage to any target.'},
+ {id:'rain',name:'Cinder Rain',suit:'Ember',cost:5,type:'aoe',n:2,art:'🌋',rarity:'epic',text:'Deal 2 damage to ALL enemy minions.'},
+ {id:'mend',name:'Tide Mend',suit:'Tide',cost:2,type:'heal',n:6,art:'💧',rarity:'common',text:'Restore 6 life to your hero.'},
+ {id:'insight',name:'Ashen Insight',suit:'Storm',cost:3,type:'draw',n:2,art:'📜',rarity:'rare',text:'Draw 2 cards.'},
+ {id:'blessing',name:'Thorn Blessing',suit:'Thorn',cost:2,type:'buff',art:'✨',rarity:'common',text:'Give a friendly minion +2/+2.'},
+ {id:'surge',name:'Mana Surge',suit:'Storm',cost:0,type:'mana',n:2,art:'💎',rarity:'rare',text:'Gain 2 mana this turn only.'},
+ {id:'drake',name:'Ash Drake',suit:'Ember',cost:7,atk:7,hp:7,art:'🐉',rarity:'legendary',text:'The sky itself burns.'}];
+POOL.forEach(c=>c.type=c.type||'minion');
+const byId=id=>POOL.find(c=>c.id===id);
+// 30-card decks: two copies of the core, one of the legends.
+const DECK=['imp','imp','squire','squire','sprite','sprite','wolf','wolf','acolyte','acolyte',
+ 'warden','warden','golem','golem','knight','knight','serpent','serpent','treant','roc',
+ 'bolt','bolt','lance','rain','mend','insight','blessing','blessing','surge','phoenix'];
+let seed=1;const rnd=()=>{seed=(seed*1103515245+12345)%2147483648;return seed/2147483648};
+const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(rnd()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+let uid=0,G=null;
+function newSide(name,art,sub){return{name,art,sub,life:30,maxLife:30,mana:0,maxMana:0,deck:shuffle(DECK.slice()),
+ hand:[],board:[],discard:0,fatigue:0,played:0}}
+function newGame(s){seed=s||Math.floor(Math.random()*1e9);uid=0;
+ G={me:newSide('Ember Knight','🦸','You — keeper of the last flame'),
+    foe:newSide('the Ash Warden','💀','Warden of the fallen gate'),
+    turn:0,active:'me',over:false,busy:false,selected:null,pendingSpell:null,log:[]};
+ for(let i=0;i<3;i++)draw(G.me,true);for(let i=0;i<4;i++)draw(G.foe,true);
+ log('The duel begins. The Warden draws an extra card for going second.','good');startTurn('me')}
+function draw(side,silent){if(side.deck.length===0){side.fatigue++;side.life-=side.fatigue;
+   if(!silent)log(`${side.name} is fatigued for ${side.fatigue}!`,'foe');checkEnd();return}
+ const id=side.deck.pop();if(side.hand.length>=9){side.discard++;if(!silent)log(`${side.name}'s hand is full — a card burns.`)}
+ else side.hand.push(id)}
+function log(msg,cls){G.log.push({msg,cls:cls||''});if(G.log.length>60)G.log.shift()}
+const $=id=>document.getElementById(id);
+function manaPips(s){let h='';for(let i=0;i<s.maxMana;i++)h+=`<span class="${i<s.mana?'':'off'}">◆</span>`;return h||'<span class="off">◆</span>'}
+function heroHTML(s,label){return `<div class="portrait">${s.art}</div><div><h2>${s.name}</h2>
+ <div class="sub">${s.sub}</div><div class="mana" title="Mana">${manaPips(s)} ${s.mana}/${s.maxMana}</div></div>
+ <div class="life">❤ ${s.life}<small>/${s.maxLife} ${label}</small></div>`}
+function cardHTML(c,opts){opts=opts||{};const su=SUITS[c.suit];
+ const stats=c.type==='minion'?`<div class="stats"><div class="atk" title="Attack">⚔ ${opts.atk??c.atk}</div>
+   <div class="hp ${(opts.hp??c.hp)<c.hp?'hurt':''}" title="Health">❤ ${opts.hp??c.hp}</div></div>`:'';
+ const badge=c.taunt?'<div class="badge">🛡 TAUNT</div>':(opts.sick?'<div class="badge">💤</div>':'');
+ return `<div class="${opts.cls||'card'}" data-uid="${opts.uid||''}" data-hand="${opts.hand??''}"
+  style="--c1:${su.c1};--c2:${su.c2};--frame:${RARITY[c.rarity]};--r:${opts.r||0}deg;--y:${opts.y||0}px"
+  title="${c.name} — ${c.text}"><div class="cost" title="Mana cost">${c.cost}</div>${badge}
+  <div class="art">${c.art}</div><h3>${c.name}</h3><div class="suit">${su.icon} ${c.suit} · ${c.rarity}</div>
+  <div class="text">${c.text}</div>${stats}</div>`}
+function render(){const me=G.me,foe=G.foe;
+ $('foeHero').innerHTML=heroHTML(foe,'life');$('myHero').innerHTML=heroHTML(me,'life');
+ $('foeDeckN').textContent=foe.deck.length;$('myDeckN').textContent=me.deck.length;
+ $('foeDiscN').textContent=foe.discard;$('myDiscN').textContent=me.discard;
+ $('foeHand').innerHTML=foe.hand.map((_,i)=>`<div class="back" style="--r:${(i-(foe.hand.length-1)/2)*4}deg" title="Ash Warden's card">🔥</div>`).join('');
+ const minion=(m,side)=>{const c=byId(m.id);const ready=side===me&&G.active==='me'&&!m.sick&&!m.attacked&&!G.over;
+  const targetable=(G.selected&&side===foe&&canTargetFoe(m))||(G.pendingSpell&&spellCanHit(m,side));
+  return cardHTML(c,{cls:'card minion'+(ready?' ready':'')+(m.sick?' sick':'')+(G.selected===m?' selected':'')+(targetable?' targetable':''),
+   uid:m.uid,atk:m.atk,hp:m.hp,sick:m.sick&&side===me})};
+ $('foeBoard').innerHTML=foe.board.map(m=>minion(m,foe)).join('');
+ $('myBoard').innerHTML=me.board.map(m=>minion(m,me)).join('');
+ const n=me.hand.length;
+ $('myhand').innerHTML=me.hand.map((id,i)=>{const c=byId(id);
+  const playable=G.active==='me'&&!G.over&&!G.busy&&c.cost<=me.mana&&(c.type!=='minion'||me.board.length<5);
+  return cardHTML(c,{cls:'card '+(playable?'playable':'unplayable'),hand:i,r:(i-(n-1)/2)*3,y:Math.abs(i-(n-1)/2)*5})}).join('');
+ $('banner').textContent=G.over?'The duel is decided':G.active==='me'?`⚔ Your turn · round ${G.turn}`:`💀 The Ash Warden acts…`;
+ $('endTurn').disabled=G.active!=='me'||G.over||G.busy;
+ $('hint').textContent=G.pendingSpell?'Choose a target (Esc cancels)':G.selected?'Choose who to attack (Esc cancels)':
+  G.active==='me'?'Play cards, attack with glowing minions, then End Turn.':'';
+ $('foeHero').classList.toggle('targetable',!!((G.selected&&canHitFace())||(G.pendingSpell&&G.pendingSpell.type==='dmg')));
+ $('score').innerHTML=`<b>Score — life totals</b><br>🦸 Ember Knight: <b>${me.life}</b> ❤ · mana ${me.mana}/${me.maxMana} · hand ${me.hand.length}<br>
+  💀 Ash Warden: <b>${foe.life}</b> ❤ · mana ${foe.mana}/${foe.maxMana} · hand ${foe.hand.length}<br>
+  Round <b>${G.turn}</b> · cards played ${me.played} vs ${foe.played}`;
+ $('log').innerHTML=G.log.map(l=>`<div class="${l.cls}">${l.msg}</div>`).join('');
+ $('log').scrollTop=1e6;
+ document.querySelectorAll('#myhand .card').forEach(el=>el.onclick=()=>playFromHand(+el.dataset.hand));
+ document.querySelectorAll('.minion').forEach(el=>el.onclick=()=>clickMinion(+el.dataset.uid));
+ $('foeHero').onclick=()=>clickFoeHero();}
+function canTargetFoe(m){const taunts=G.foe.board.filter(x=>byId(x.id).taunt);
+ return taunts.length===0||taunts.includes(m)}
+function canHitFace(){return !G.foe.board.some(x=>byId(x.id).taunt)}
+function spellCanHit(m,side){const p=G.pendingSpell;if(!p)return false;
+ return p.type==='dmg'||(p.type==='buff'&&side===G.me)}
+let AC=null;function beep(f,d,type){try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();
+ const o=AC.createOscillator(),g=AC.createGain();o.type=type||'triangle';o.frequency.value=f;
+ g.gain.setValueAtTime(.12,AC.currentTime);g.gain.exponentialRampToValueAtTime(.001,AC.currentTime+(d||.15));
+ o.connect(g).connect(AC.destination);o.start();o.stop(AC.currentTime+(d||.15))}catch(e){}}
+function floatText(el,txt,heal){if(!el)return;const r=el.getBoundingClientRect(),d=document.createElement('div');
+ d.className='dmg'+(heal?' heal':'');d.textContent=txt;d.style.left=(r.left+r.width/2-16)+'px';
+ d.style.top=(r.top+8)+'px';document.body.appendChild(d);setTimeout(()=>d.remove(),1050);
+ el.classList.remove('shake');void el.offsetWidth;el.classList.add('shake')}
+const elOf=m=>document.querySelector(`[data-uid="${m.uid}"]`);
+function startTurn(who){G.active=who;G.selected=null;G.pendingSpell=null;const s=G[who];
+ if(who==='me')G.turn++;s.maxMana=Math.min(10,s.maxMana+1);s.mana=s.maxMana;
+ s.board.forEach(m=>{m.sick=false;m.attacked=false});
+ if(G.turn>1||who==='foe')draw(s);
+ log(who==='me'?`— Round ${G.turn}: your move (${s.mana} mana).`:`— The Ash Warden's move (${s.mana} mana).`,who==='me'?'good':'foe');
+ render();checkEnd()}
+function summon(side,c){const m={uid:++uid,id:c.id,atk:c.atk,hp:c.hp,sick:true,attacked:false};
+ side.board.push(m);log(`${side.name} summons ${c.art} ${c.name} (${c.atk}/${c.hp}).`,side===G.foe?'foe':'');
+ if(c.fx==='draw1'){draw(side);log(`${c.name} draws a card.`)}
+ if(c.fx==='face3'){const other=side===G.me?G.foe:G.me;other.life-=3;log(`🔥 ${c.name} scorches ${other.name} for 3!`,'foe')}
+ beep(side===G.me?520:330,.12);checkEnd();return m}
+function sweep(){[G.me,G.foe].forEach(s=>{s.board.filter(m=>m.hp<=0).forEach(m=>{
+ log(`${byId(m.id).art} ${byId(m.id).name} falls.`);s.discard++});s.board=s.board.filter(m=>m.hp>0)})}
+function checkEnd(){if(G.over)return;if(G.foe.life<=0||G.me.life<=0){G.over=true;
+ const win=G.foe.life<=0&&G.me.life>0;
+ $('endArt').textContent=win?'🏆🔥':'💀🌑';
+ $('endTitle').textContent=win?'VICTORY!':'DEFEAT';
+ $('endSub').textContent=win?'The Ash Warden crumbles. The last flame burns on.':'The ash takes another knight… but embers remember.';
+ $('endStats').innerHTML=`Final life — Ember Knight <b>${Math.max(0,G.me.life)}</b> ❤ vs Ash Warden <b>${Math.max(0,G.foe.life)}</b> ❤<br>
+  Rounds fought: <b>${G.turn}</b> · Cards you played: <b>${G.me.played}</b> · Cards the Warden played: <b>${G.foe.played}</b>`;
+ $('endScreen').classList.remove('hidden');beep(win?880:160,.5,'sawtooth');render()}}
+function castSpell(side,c,target){const other=side===G.me?G.foe:G.me;
+ if(c.type==='dmg'){if(target==='hero'){other.life-=c.n;log(`${side.name} casts ${c.art} ${c.name} on ${other.name} for ${c.n}!`,'foe')}
+  else{target.hp-=c.n;log(`${side.name} casts ${c.art} ${c.name} on ${byId(target.id).name} for ${c.n}.`,side===G.foe?'foe':'')}}
+ if(c.type==='aoe'){other.board.forEach(m=>m.hp-=c.n);log(`${side.name} calls ${c.art} ${c.name} — ${c.n} damage to every enemy minion!`,'foe')}
+ if(c.type==='heal'){side.life=Math.min(side.maxLife,side.life+c.n);log(`${side.name} casts ${c.art} ${c.name}, restoring ${c.n} life.`,'good')}
+ if(c.type==='draw'){for(let i=0;i<c.n;i++)draw(side);log(`${side.name} casts ${c.art} ${c.name} and draws ${c.n}.`)}
+ if(c.type==='mana'){side.mana+=c.n;log(`${side.name} channels ${c.art} ${c.name} (+${c.n} mana).`)}
+ if(c.type==='buff'&&target){target.atk+=2;target.hp+=2;log(`${side.name} casts ${c.art} ${c.name} on ${byId(target.id).name} (+2/+2).`,'good')}
+ beep(740,.18,'sine');sweep();checkEnd()}
+function playCard(side,idx,target){const c=byId(side.hand[idx]);if(c.cost>side.mana)return false;
+ if(c.type==='minion'&&side.board.length>=5)return false;
+ side.mana-=c.cost;side.hand.splice(idx,1);side.played++;side.discard+=c.type==='minion'?0:1;
+ if(c.type==='minion')summon(side,c);else castSpell(side,c,target);render();return true}
+function attack(attSide,att,target){const defSide=attSide===G.me?G.foe:G.me;att.attacked=true;
+ if(target==='hero'){defSide.life-=att.atk;log(`⚔ ${byId(att.id).name} strikes ${defSide.name} for ${att.atk}!`,attSide===G.foe?'foe':'good');
+  floatText(defSide===G.foe?$('foeHero'):$('myHero'),'-'+att.atk)}
+ else{log(`⚔ ${byId(att.id).name} (${att.atk}/${att.hp}) attacks ${byId(target.id).name} (${target.atk}/${target.hp}).`,attSide===G.foe?'foe':'');
+  floatText(elOf(target),'-'+att.atk);floatText(elOf(att),'-'+target.atk);
+  target.hp-=att.atk;att.hp-=target.atk}
+ beep(190,.16,'square');sweep();checkEnd();render()}
+// ---- player input ----
+function playFromHand(i){if(G.active!=='me'||G.over||G.busy)return;const c=byId(G.me.hand[i]);
+ if(c.cost>G.me.mana){log(`Not enough mana for ${c.name} (needs ${c.cost}).`);render();return}
+ if(c.type==='minion'&&G.me.board.length>=5){log('Your board is full (5 minions).');render();return}
+ if(c.type==='dmg'||c.type==='buff'){G.pendingSpell={card:c,idx:i,type:c.type};G.selected=null;render();return}
+ playCard(G.me,i)}
+function clickMinion(u){if(G.active!=='me'||G.over||G.busy)return;
+ const mine=G.me.board.find(m=>m.uid===u),theirs=G.foe.board.find(m=>m.uid===u);
+ if(G.pendingSpell){const t=mine||theirs;if(t&&spellCanHit(t,mine?G.me:G.foe)){
+   const p=G.pendingSpell;G.pendingSpell=null;playCard(G.me,p.idx,t)}return}
+ if(mine){if(!mine.sick&&!mine.attacked){G.selected=G.selected===mine?null:mine;beep(660,.07)}render();return}
+ if(theirs&&G.selected){if(!canTargetFoe(theirs)){log('🛡 A Taunt guardian blocks the way!');render();return}
+  const a=G.selected;G.selected=null;attack(G.me,a,theirs)}}
+function clickFoeHero(){if(G.active!=='me'||G.over||G.busy)return;
+ if(G.pendingSpell&&G.pendingSpell.type==='dmg'){const p=G.pendingSpell;G.pendingSpell=null;playCard(G.me,p.idx,'hero');return}
+ if(G.selected){if(!canHitFace()){log('🛡 A Taunt guardian blocks the way!');render();return}
+  const a=G.selected;G.selected=null;attack(G.me,a,'hero')}}
+// ---- the Ash Warden AI: lethal first, favourable trades, taunt discipline ----
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+async function aiTurn(){G.busy=true;render();await wait(650);
+ const foe=G.foe,me=G.me;let guard=0;
+ while(!G.over&&guard++<14){ // play phase: best affordable card each pass
+  const opts=foe.hand.map((id,i)=>({c:byId(id),i})).filter(o=>o.c.cost<=foe.mana)
+   .filter(o=>o.c.type!=='minion'||foe.board.length<5)
+   .filter(o=>o.c.type!=='heal'||foe.life<=20)
+   .filter(o=>o.c.type!=='buff'||foe.board.length>0)
+   .filter(o=>o.c.type!=='aoe'||me.board.length>=2)
+   .sort((a,b)=>b.c.cost-a.c.cost);
+  if(!opts.length)break;const o=opts[0];let target=null;
+  if(o.c.type==='dmg'){const kill=me.board.filter(m=>m.hp<=o.c.n).sort((a,b)=>b.atk-a.atk)[0];
+   target=me.life<=o.c.n?'hero':(kill&&kill.atk>=3?kill:(foe.board.length?'hero':kill||'hero'))}
+  if(o.c.type==='buff')target=foe.board.slice().sort((a,b)=>b.atk-a.atk)[0];
+  playCard(foe,o.i,target);await wait(620)}
+ guard=0;
+ while(!G.over&&guard++<8){ // attack phase
+  const ready=foe.board.filter(m=>!m.sick&&!m.attacked&&m.atk>0);
+  if(!ready.length)break;
+  const taunts=me.board.filter(m=>byId(m.id).taunt);
+  const faceDmg=taunts.length?0:ready.reduce((s,m)=>s+m.atk,0);
+  let acted=false;
+  for(const m of ready){ // lethal, then clean kills, then value trades, else face
+   if(faceDmg>=me.life&&!taunts.length){attack(foe,m,'hero');acted=true;break}
+   const pool=taunts.length?taunts:me.board;
+   const clean=pool.filter(t=>t.hp<=m.atk&&t.atk<m.hp).sort((a,b)=>b.atk-a.atk)[0];
+   const value=pool.filter(t=>t.hp<=m.atk&&t.atk>=m.atk+1).sort((a,b)=>b.atk-a.atk)[0];
+   const mustHit=taunts.length?taunts.slice().sort((a,b)=>a.hp-b.hp)[0]:null;
+   const t=clean||value||mustHit;
+   if(t){attack(foe,m,t);acted=true;break}
+   if(!taunts.length){attack(foe,m,'hero');acted=true;break}}
+  if(!acted)break;await wait(620)}
+ G.busy=false;if(!G.over)startTurn('me');render()}
+function endTurn(){if(G.active!=='me'||G.over||G.busy)return;G.selected=null;G.pendingSpell=null;
+ startTurn('foe');if(!G.over)aiTurn()}
+$('endTurn').onclick=endTurn;
+const restart=()=>{$('endScreen').classList.add('hidden');$('title').classList.add('hidden');newGame();render()};
+$('restart').onclick=restart;$('againBtn').onclick=restart;
+$('startBtn').onclick=()=>{$('title').classList.add('hidden');beep(523,.2);render()};
+document.addEventListener('keydown',e=>{if(e.key===' '){e.preventDefault();
+   if(!$('title').classList.contains('hidden'))$('startBtn').click();else endTurn()}
+ if(e.key>='1'&&e.key<='9')playFromHand(+e.key-1);
+ if(e.key==='r'||e.key==='R')restart();
+ if(e.key==='Escape'){G.selected=null;G.pendingSpell=null;render()}});
+// ---- staged scenes for screenshots (?shot=title|play|win|loss&seed=n) ----
+function stage(kind){newGame(20261218);$('title').classList.add('hidden');
+ const put=(side,id,atk,hp,sick)=>{const c=byId(id);const m={uid:++uid,id,atk:atk??c.atk,hp:hp??c.hp,sick:!!sick,attacked:false};side.board.push(m);return m};
+ G.turn=6;G.me.maxMana=6;G.me.mana=4;G.foe.maxMana=6;G.foe.mana=2;
+ G.me.life=kind==='loss'?0:24;G.foe.life=kind==='win'?0:19;
+ G.me.hand=['knight','bolt','blessing','drake','mend'];G.foe.hand=['imp','lance','serpent','insight'];
+ put(G.foe,'golem');put(G.foe,'wolf',3,1);put(G.foe,'acolyte');
+ put(G.me,'warden');put(G.me,'knight',4,3);put(G.me,'sprite',1,2,true);
+ G.me.deck=G.me.deck.slice(0,17);G.foe.deck=G.foe.deck.slice(0,16);G.me.discard=6;G.foe.discard=7;
+ G.me.played=8;G.foe.played=9;G.active='me';
+ G.log=[{msg:'— Round 6: your move (6 mana).',cls:'good'},
+  {msg:'💀 the Ash Warden summons 🗿 Ash Golem (3/6).',cls:'foe'},
+  {msg:'⚔ Thorn Wolf strikes Ember Knight for 3!',cls:'foe'},
+  {msg:'Ember Knight summons ♞ Cinder Knight (4/4).',cls:''},
+  {msg:'🛡 Taunt guardians must be felled first.',cls:'good'}];
+ if(kind==='play'){G.selected=G.me.board[1]}
+ render();
+ if(kind==='win'||kind==='loss'){G.over=false;checkEnd()}}
+const q=new URLSearchParams(location.search),shot=q.get('shot');
+if(shot==='play'||shot==='win'||shot==='loss')stage(shot);
+else{newGame(shot==='title'?7:undefined);render()}
+</script></body></html>
