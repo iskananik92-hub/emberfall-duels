@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Emberfall Duels — a lane card battler</title>
+<style>
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: #100c1a;
+    height: 100%;
+    overflow: hidden;
+  }
+  body {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  canvas {
+    display: block;
+    width: min(100vw, calc(100vh * 16 / 9));
+    height: min(100vh, calc(100vw * 9 / 16));
+    background: #14111f;
+    box-shadow: 0 0 60px rgba(255, 122, 47, 0.25);
+  }
+</style>
+</head>
+<body>
+<canvas id="game" width="1280" height="720"></canvas>
+<script src="src/config.js"></script>
+<script src="src/cards-data.js"></script>
+<script src="src/deck-and-draw.js"></script>
+<script src="src/combat-rules.js"></script>
+<script src="src/warden-ai.js"></script>
+<script src="src/effects.js"></script>
+<script src="src/audio.js"></script>
+<script src="src/card-art.js"></script>
+<script src="src/render-table.js"></script>
+<script src="src/render-screens.js"></script>
+<script src="src/input.js"></script>
+<script src="src/main.js"></script>
+</body>
+</html>
