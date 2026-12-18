@@ -1,1 +1,6 @@
-out/
+kit-unpacked/
+kit.tar.gz
+bundle.tar.gz
+prompt-*.txt
+muse-usage.jsonl
+node_modules/
